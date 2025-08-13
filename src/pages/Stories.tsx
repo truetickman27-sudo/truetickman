@@ -1,67 +1,40 @@
-import { useEffect } from "react";
-import AmbientBackground from "@/components/AmbientBackground";
-import Header from "@/components/Header";
-import SocialFeed from "@/components/SocialFeed";
+import { SignedIn, UserButton } from '@clerk/clerk-react';
+import SocialFeed from '@/components/SocialFeed';
+import { MovingEmojis } from '@/components/MovingEmojis';
 
 const Stories = () => {
-  useEffect(() => {
-    document.title = "Emotion Stories | EmotiVerse";
-    const desc = "Explore and share emotion-based stories with the community.";
-    let meta = document.querySelector('meta[name="description"]') as HTMLMetaElement | null;
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "description";
-      document.head.appendChild(meta);
-    }
-    meta.content = desc;
-    let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement("link");
-      link.rel = "canonical";
-      document.head.appendChild(link);
-    }
-    link.href = `${window.location.origin}/stories`;
-  }, []);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("EMOTI_STORIES");
-      const arr = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(arr) || arr.length === 0) {
-        const seeds = [
-          { emotion: "happy", text: "Got a promotion today! Feeling on top of the world." },
-          { emotion: "sad", text: "Miss my friends back home, but staying hopeful." },
-          { emotion: "angry", text: "Traffic jam made me late. Taking deep breaths." },
-          { emotion: "love", text: "Cooked dinner with my partner—simple joys." },
-          { emotion: "calm", text: "Sunset walk by the river. Quiet mind." },
-          { emotion: "surprise", text: "Old friend reached out out of the blue!" },
-        ];
-        // Ensure SocialFeed has registered its event listener
-        setTimeout(() => {
-          seeds.forEach((s) => {
-            window.dispatchEvent(new CustomEvent("emoti:add-story", { detail: s }));
-          });
-        }, 0);
-      }
-    } catch {}
-  }, []);
-
   return (
-    <>
-      <AmbientBackground />
-      <Header />
-      <main>
-        <section className="section-y">
-          <div className="container mx-auto animate-enter">
-            <header className="mb-6">
-              <h1 className="font-display text-3xl sm:text-5xl font-extrabold">Emotion Stories</h1>
-              <p className="text-muted-foreground content-max">Read community stories by mood, or post your own.</p>
-            </header>
-            <SocialFeed />
+    <div className="min-h-screen bg-gradient-to-br from-pink-50 to-purple-50 relative">
+      <MovingEmojis />
+      
+      <header className="bg-white/80 backdrop-blur-sm border-b sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <a href="/" className="text-2xl font-bold text-purple-600">MoodWeave</a>
+          <nav className="flex gap-6">
+            <a href="/" className="text-gray-600 hover:text-purple-600 transition-colors">Home</a>
+            <a href="/detect" className="text-gray-600 hover:text-purple-600 transition-colors">Detect</a>
+            <a href="/chat" className="text-gray-600 hover:text-purple-600 transition-colors">Chat</a>
+            <a href="/journal" className="text-gray-600 hover:text-purple-600 transition-colors">Journal</a>
+          </nav>
+          <div className="flex items-center gap-4">
+            <SignedIn>
+              <UserButton afterSignOutUrl="/" />
+            </SignedIn>
           </div>
-        </section>
+        </div>
+      </header>
+      
+      <main className="container mx-auto px-4 py-16 relative z-10">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-pink-600 mb-4">Community Stories</h1>
+          <p className="text-xl text-gray-600">
+            Share and discover inspiring emotional wellness stories
+          </p>
+        </div>
+        
+        <SocialFeed />
       </main>
-    </>
+    </div>
   );
 };
 

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import type { Emotion } from "@/types/content";
-import { Volume2, Lock, Users, Send, Sparkles, Heart, Plus, Hash, X, Database, Wifi, WifiOff } from "lucide-react";
+import { Volume2, Lock, Users, Send, Sparkles, Heart, Plus, Hash, X, Database, WifiOff } from "lucide-react";
 import { hybridChatService, type HybridMessage, type HybridRoom, type HybridRoomStats } from "@/services/hybridChatService";
 
 const EMOTIONS: Emotion[] = [
@@ -129,65 +129,7 @@ const EmotionChat = () => {
     }
   };
 
-  // Initialize sample messages for demonstration
-  const initializeSampleMessages = (): Record<string, Message[]> => {
-    const sampleData: Record<string, Message[]> = {
-      happy: [
-        {
-          id: '1',
-          user: 'SunnyDay',
-          text: 'Just got promoted at work! Feeling amazing! 🎉',
-          at: new Date(Date.now() - 1800000).toISOString(), // 30 min ago
-          emotion: 'happy'
-        },
-        {
-          id: '2',
-          user: 'JoyfulSoul',
-          text: 'Congratulations! That\'s wonderful news!',
-          at: new Date(Date.now() - 1500000).toISOString(), // 25 min ago
-          emotion: 'excited'
-        }
-      ],
-      love: [
-        {
-          id: '3',
-          user: 'HeartFull',
-          text: 'I love how supportive this community is ❤️',
-          at: new Date(Date.now() - 2400000).toISOString(), // 40 min ago
-          emotion: 'love'
-        }
-      ],
-      sad: [
-        {
-          id: '4',
-          user: 'QuietThoughts',
-          text: 'Having a tough day, but grateful for this space to share',
-          at: new Date(Date.now() - 3000000).toISOString(), // 50 min ago
-          emotion: 'sad'
-        }
-      ],
-      excited: [
-        {
-          id: '5',
-          user: 'EnergyBoost',
-          text: 'Can\'t wait for the weekend! So many plans!',
-          at: new Date(Date.now() - 1200000).toISOString(), // 20 min ago
-          emotion: 'excited'
-        }
-      ],
-      grateful: [
-        {
-          id: '6',
-          user: 'ThankfulHeart',
-          text: 'Grateful for all the small moments today 🙏',
-          at: new Date(Date.now() - 900000).toISOString(), // 15 min ago
-          emotion: 'grateful'
-        }
-      ]
-    };
-    
-    return sampleData;
-  };
+
 
   // Load messages when active room changes
   useEffect(() => {
@@ -303,38 +245,7 @@ const EmotionChat = () => {
     }
   };
 
-  const addBotMessage = () => {
-    const rooms = Object.keys(messages).filter(room => messages[room].length > 0);
-    if (rooms.length === 0) return;
 
-    const randomRoom = rooms[Math.floor(Math.random() * rooms.length)];
-    const botMessages = [
-      "Hope everyone is doing well today! 💙",
-      "Remember, it's okay to feel what you're feeling",
-      "This too shall pass ✨",
-      "Sending positive vibes to everyone here",
-      "You're not alone in this journey",
-      "Take a deep breath, you've got this",
-      "Every emotion is valid and important",
-      "Thanks for sharing and being vulnerable",
-      "This community is here for you 🤗",
-      "One step at a time, one day at a time"
-    ];
-
-    const botMessage: Message = {
-      id: Math.random().toString(36).slice(2),
-      user: "MoodBot",
-      text: botMessages[Math.floor(Math.random() * botMessages.length)],
-      at: new Date().toISOString(),
-      emotion: "supportive",
-      isBot: true
-    };
-
-    setMessages(prev => ({
-      ...prev,
-      [randomRoom]: [...(prev[randomRoom] || []), botMessage]
-    }));
-  };
 
   const createCustomRoom = async () => {
     if (!newRoomName.trim()) {
@@ -428,8 +339,6 @@ const EmotionChat = () => {
       });
     }
   };
-
-  const allRooms = [...EMOTIONS, ...customRooms.map(room => room.name)];
 
   return (
     <section id="chat" className="container mx-auto py-16 space-y-6">

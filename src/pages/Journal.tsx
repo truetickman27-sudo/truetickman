@@ -1,44 +1,33 @@
-import { useEffect } from "react";
-import AmbientBackground from "@/components/AmbientBackground";
-import Header from "@/components/Header";
-import EmotionJournal from "@/components/EmotionJournal";
+import { SignedIn, UserButton } from '@clerk/clerk-react';
+import EmotionJournal from '@/components/EmotionJournal';
+import { MovingEmojis } from '@/components/MovingEmojis';
 
 const Journal = () => {
-  useEffect(() => {
-    document.title = "Emotion Journal | EmotiVerse";
-    const desc = "Track moods and reflections privately, or share highlights.";
-    let meta = document.querySelector('meta[name="description"]') as HTMLMetaElement | null;
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "description";
-      document.head.appendChild(meta);
-    }
-    meta.content = desc;
-    let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement("link");
-      link.rel = "canonical";
-      document.head.appendChild(link);
-    }
-    link.href = `${window.location.origin}/journal`;
-  }, []);
-
   return (
-    <>
-      <AmbientBackground />
-      <Header />
-      <main>
-        <section className="section-y">
-          <div className="container mx-auto animate-enter">
-            <header className="mb-6">
-              <h1 className="font-display text-3xl sm:text-5xl font-extrabold">Emotion Journal</h1>
-              <p className="text-muted-foreground content-max">Log your emotions and thoughts to build mindful habits.</p>
-            </header>
-            <EmotionJournal />
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-pink-50 relative">
+      <MovingEmojis />
+      
+      <header className="bg-white/80 backdrop-blur-sm border-b sticky top-0 z-50">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <a href="/" className="text-2xl font-bold text-purple-600">MoodWeave</a>
+          <nav className="flex gap-6">
+            <a href="/" className="text-gray-600 hover:text-purple-600 transition-colors">Home</a>
+            <a href="/detect" className="text-gray-600 hover:text-purple-600 transition-colors">Detect</a>
+            <a href="/chat" className="text-gray-600 hover:text-purple-600 transition-colors">Chat</a>
+            <a href="/stories" className="text-gray-600 hover:text-purple-600 transition-colors">Stories</a>
+          </nav>
+          <div className="flex items-center gap-4">
+            <SignedIn>
+              <UserButton afterSignOutUrl="/" />
+            </SignedIn>
           </div>
-        </section>
+        </div>
+      </header>
+      
+      <main className="container mx-auto px-4 py-16 relative z-10">
+        <EmotionJournal />
       </main>
-    </>
+    </div>
   );
 };
 
