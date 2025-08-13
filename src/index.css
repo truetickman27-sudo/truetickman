@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    /* Premium Light Palette */
+    --background: 0 0% 98%; /* porcelain */
+    --foreground: 233 27% 13%; /* deep ink */
+
+    --card: 0 0% 100%;
+    --card-foreground: 233 27% 13%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 233 27% 13%;
+
+    --primary: 265 83% 58%; /* royal violet */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 233 27% 13%;
+
+    --muted: 220 14% 96%;
+    --muted-foreground: 215 16% 46%;
+
+    --accent: 200 95% 50%; /* electric cyan */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 265 83% 58%;
+
+    --radius: 0.6rem;
+
+    /* Sidebar */
+    --sidebar-background: 0 0% 99%;
+    --sidebar-foreground: 233 27% 13%;
+    --sidebar-primary: 265 83% 58%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 96%;
+    --sidebar-accent-foreground: 233 27% 13%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 265 83% 58%;
+
+    /* Brand tokens */
+    --brand: 265 83% 58%;
+    --brand-2: 200 95% 50%;
+    --brand-foreground: 0 0% 100%;
+
+    /* Visual flourishes */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--brand)) 0%, hsl(280 85% 60%) 45%, hsl(var(--brand-2)) 100%);
+    --shadow-glow: 0 20px 60px hsl(var(--brand) / 0.35);
+    --shadow-glow-strong: 0 30px 80px hsl(var(--brand-2) / 0.35);
+    --transition-smooth: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .dark {
+    /* Premium Dark Palette */
+    --background: 233 35% 8%; /* twilight */
+    --foreground: 210 40% 98%;
+
+    --card: 233 35% 10%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 233 35% 10%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 271 90% 72%; /* luminous violet */
+    --primary-foreground: 233 27% 13%;
+
+    --secondary: 220 18% 18%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 220 18% 16%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 200 95% 60%;
+    --accent-foreground: 233 27% 13%;
+
+    --destructive: 0 72% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 18% 22%;
+    --input: 220 18% 22%;
+    --ring: 271 90% 72%;
+
+    /* Sidebar */
+    --sidebar-background: 233 35% 10%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 271 90% 72%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 18% 18%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 220 18% 22%;
+    --sidebar-ring: 271 90% 72%;
+
+    /* Brand tokens (dark) */
+    --brand: 271 90% 72%;
+    --brand-2: 200 95% 65%;
+    --brand-foreground: 0 0% 100%;
+
+    /* Visual flourishes */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--brand)) 0%, hsl(280 85% 65%) 45%, hsl(var(--brand-2)) 100%);
+    --shadow-glow: 0 20px 60px hsl(var(--brand) / 0.35);
+    --shadow-glow-strong: 0 30px 80px hsl(var(--brand-2) / 0.35);
+    --transition-smooth: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}

@@ -1,0 +1,59 @@
+@tailwind utilities;
+@layer utilities {
+  .bg-gradient-primary {
+    background-image: var(--gradient-primary);
+  }
+  .shadow-glow {
+    box-shadow: var(--shadow-glow);
+  }
+  .shadow-glow-strong {
+    box-shadow: var(--shadow-glow-strong);
+  }
+  .glass-card {
+    background: hsl(var(--card) / 0.6);
+    backdrop-filter: saturate(140%) blur(12px);
+    border: 1px solid hsl(var(--border) / 0.6);
+  }
+
+  .hover-scale { transition: transform 200ms; }
+  .hover-scale:hover { transform: scale(1.03); }
+
+  .story-link { position: relative; display: inline-block; }
+  .story-link::after {
+    content: "";
+    position: absolute;
+    left: 0; bottom: -2px; height: 2px; width: 100%;
+    background: hsl(var(--primary));
+    transform: scaleX(0);
+    transform-origin: 100% 100%;
+    transition: transform 300ms var(--transition-smooth, cubic-bezier(0.4,0,0.2,1));
+  }
+  .story-link:hover::after {
+    transform: scaleX(1);
+    transform-origin: 0% 100%;
+  }
+
+  .pulse { animation: pulse 2s cubic-bezier(0.4,0,0.6,1) infinite; }
+
+  /* Vertical rhythm & responsive whitespace */
+  .section-y { 
+    padding-top: clamp(3rem, 4vw + 1rem, 6rem);
+    padding-bottom: clamp(3rem, 4vw + 1rem, 6rem);
+  }
+  .section-y-lg {
+    padding-top: clamp(4rem, 6vw + 1rem, 8rem);
+    padding-bottom: clamp(4rem, 6vw + 1rem, 8rem);
+  }
+  .content-max { max-width: 65ch; }
+
+  .confetti-container { pointer-events: none; z-index: 10; }
+  .emoji-pop { animation: confetti-pop var(--dur,1200ms) ease-out forwards; animation-delay: var(--delay,0ms); will-change: transform, opacity; filter: drop-shadow(0 8px 12px hsl(var(--background) / 0.45)); }
+}
+
+@keyframes confetti-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8) rotate(0deg); }
+  15% { opacity: 1; }
+  60% { transform: translate(calc(-50% + (var(--x, 0px) * 0.7)), calc(-50% + (var(--y, -160px) * 0.7))) rotate(var(--rot, 0deg)); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, -160px) + var(--g, 120px))) rotate(calc(var(--rot, 0deg) + 45deg)); }
+}
+
