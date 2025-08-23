@@ -8,6 +8,7 @@ import { toast } from "@/hooks/use-toast";
 import { Mic, MicOff, Loader2, Sparkles, Volume2, Zap } from "lucide-react";
 import EmojiConfetti from "@/components/EmojiConfetti";
 import { detectEmotion, getEmotionGifs, type EmotionResult, type GiphyGif } from "@/services/emotionService";
+import { getEmotionVideos, formatDuration, formatViewCount, type YouTubeVideo } from "@/services/youtubeService";
 import { AdvancedSpeechRecognition, analyzeVoiceEmotion, analyzeVoiceEmotionWithNIM, AudioRecorder, type VoiceAnalysisResult } from "@/services/speechService";
 
 const EmotionDetector = () => {
@@ -16,6 +17,7 @@ const EmotionDetector = () => {
   const [voiceResult, setVoiceResult] = useState<VoiceAnalysisResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [gifs, setGifs] = useState<GiphyGif[]>([]);
+  const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [recognizing, setRecognizing] = useState(false);
   const [burst, setBurst] = useState(0);
   const [analysisMode, setAnalysisMode] = useState<'text' | 'voice'>('text');
@@ -113,9 +115,13 @@ const EmotionDetector = () => {
         }
       }
 
-      // Fetch related GIFs
-      const emotionGifs = await getEmotionGifs(result.emotion);
+      // Fetch related GIFs and YouTube videos
+      const [emotionGifs, emotionVideos] = await Promise.all([
+        getEmotionGifs(result.emotion),
+        getEmotionVideos(result.emotion)
+      ]);
       setGifs(emotionGifs);
+      setVideos(emotionVideos);
 
       toast({
         title: "🎯 Pure dataset model detected!",
@@ -193,9 +199,13 @@ const EmotionDetector = () => {
       setEmotionResult(datasetEmotionResult);
       setBurst((b) => b + 1);
 
-      // Fetch related GIFs
-      const emotionGifs = await getEmotionGifs(datasetEmotionResult.emotion);
+      // Fetch related GIFs and YouTube videos
+      const [emotionGifs, emotionVideos] = await Promise.all([
+        getEmotionGifs(datasetEmotionResult.emotion),
+        getEmotionVideos(datasetEmotionResult.emotion)
+      ]);
       setGifs(emotionGifs);
+      setVideos(emotionVideos);
 
       toast({
         title: "🎯 Pure dataset voice analysis!",
@@ -283,9 +293,13 @@ const EmotionDetector = () => {
       setEmotionResult(datasetEmotionResult);
       setBurst((b) => b + 1);
 
-      // Fetch related GIFs
-      const emotionGifs = await getEmotionGifs(datasetEmotionResult.emotion);
+      // Fetch related GIFs and YouTube videos
+      const [emotionGifs, emotionVideos] = await Promise.all([
+        getEmotionGifs(datasetEmotionResult.emotion),
+        getEmotionVideos(datasetEmotionResult.emotion)
+      ]);
       setGifs(emotionGifs);
+      setVideos(emotionVideos);
 
       toast({
         title: "🎉 Professional + Dataset analysis complete!",
@@ -483,9 +497,13 @@ const EmotionDetector = () => {
       setEmotionResult(textEmotion);
       setBurst((b) => b + 1);
 
-      // Fetch related GIFs
-      const emotionGifs = await getEmotionGifs(textEmotion.emotion);
+      // Fetch related GIFs and YouTube videos
+      const [emotionGifs, emotionVideos] = await Promise.all([
+        getEmotionGifs(textEmotion.emotion),
+        getEmotionVideos(textEmotion.emotion)
+      ]);
       setGifs(emotionGifs);
+      setVideos(emotionVideos);
 
       toast({
         title: "🎉 Pure dataset voice analysis!",
@@ -665,6 +683,59 @@ const EmotionDetector = () => {
                 className="w-full h-[420px] sm:h-[560px] object-cover"
               />
             </figure>
+          )}
+
+          {videos.length > 0 && (
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold flex items-center gap-2">
+                🎥 Mood-Boosting Videos
+                <Badge variant="secondary" className="text-xs">
+                  {videos.length} videos
+                </Badge>
+              </h3>
+              
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {videos.slice(0, 6).map((video) => (
+                  <div key={video.id} className="group cursor-pointer">
+                    <a
+                      href={`https://www.youtube.com/watch?v=${video.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block space-y-2 p-3 rounded-lg border bg-card hover:bg-accent transition-colors"
+                    >
+                      <div className="relative overflow-hidden rounded-md">
+                        <img
+                          src={video.thumbnail}
+                          alt={video.title}
+                          loading="lazy"
+                          className="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors" />
+                        <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded">
+                          {formatDuration(video.duration)}
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-1">
+                        <h4 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors">
+                          {video.title}
+                        </h4>
+                        <p className="text-xs text-muted-foreground">
+                          {video.channelTitle}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatViewCount(video.viewCount)}
+                        </p>
+                      </div>
+                    </a>
+                  </div>
+                ))}
+              </div>
+              
+              <p className="text-xs text-muted-foreground text-center">
+                Click any video to watch on YouTube • Videos selected based on your detected emotion
+              </p>
+            </div>
           )}
         </CardContent>
       </Card>

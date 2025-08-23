@@ -5,8 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import type { Emotion } from "@/types/content";
-import { Volume2, Lock, Users, Send, Sparkles, Heart, Plus, Hash, X, Database, WifiOff } from "lucide-react";
-import { hybridChatService, type HybridMessage, type HybridRoom, type HybridRoomStats } from "@/services/hybridChatService";
+import { Volume2, Lock, Users, Send, Sparkles, Heart, Plus, Hash, X, User } from "lucide-react";
+import { privacyChatService, type ChatMessage, type ChatRoom, type RoomStats } from "@/services/privacyChatService";
+import ProfileManager from "./ProfileManager";
 
 const EMOTIONS: Emotion[] = [
   "happy",
@@ -21,10 +22,9 @@ const EMOTIONS: Emotion[] = [
   "confused"
 ];
 
-// Using types from hybridChatService
-type Message = HybridMessage;
-type CustomRoom = HybridRoom;
-type RoomStats = HybridRoomStats;
+// Using types from privacyChatService
+type Message = ChatMessage;
+type CustomRoom = ChatRoom;
 
 const colorForEmotion: Record<string, string> = {
   happy: "from-yellow-400 to-amber-500",
@@ -42,7 +42,7 @@ const colorForEmotion: Record<string, string> = {
 
 const emotionEmojis: Record<string, string> = {
   happy: "😄",
-  sad: "😢", 
+  sad: "😢",
   angry: "😡",
   fear: "😨",
   surprise: "😲",
@@ -60,27 +60,28 @@ const EmotionChat = () => {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Record<string, Message[]>>({});
   const [roomStats, setRoomStats] = useState<Record<string, RoomStats>>({});
-  const [emotionRooms, setEmotionRooms] = useState<HybridRoom[]>([]);
+  const [emotionRooms, setEmotionRooms] = useState<ChatRoom[]>([]);
   const [customRooms, setCustomRooms] = useState<CustomRoom[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showCreateRoom, setShowCreateRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomDescription, setNewRoomDescription] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [dbConnected, setDbConnected] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const anonName = useMemo(() => {
-    if (nickname.trim()) return nickname.trim();
-    
-    // Get or create a consistent username for this browser
-    let storedUserName = localStorage.getItem('moodweave-username');
-    if (!storedUserName) {
-      storedUserName = `User${Math.floor(Math.random() * 1000)}`;
-      localStorage.setItem('moodweave-username', storedUserName);
+    // If user has a profile, use their display name
+    if (currentUser) {
+      return currentUser.displayName || currentUser.username;
     }
-    return storedUserName;
-  }, [nickname]);
+
+    // If nickname is provided, use it
+    if (nickname.trim()) return nickname.trim();
+
+    // Fallback to anonymous user
+    return `Anonymous${Math.floor(Math.random() * 1000)}`;
+  }, [nickname, currentUser]);
 
   // Load data from database on mount
   useEffect(() => {
@@ -90,36 +91,27 @@ const EmotionChat = () => {
   const loadInitialData = async () => {
     try {
       setIsLoading(true);
-      
-      // Initialize hybrid chat service (tries database first, falls back to localStorage)
-      const dbAvailable = await hybridChatService.initializeDatabase();
-      setDbConnected(dbAvailable);
-      
-      // Load rooms from hybrid service
-      const { emotionRooms: hybridEmotionRooms, customRooms: hybridCustomRooms } = await hybridChatService.getRooms();
-      setEmotionRooms(hybridEmotionRooms);
-      setCustomRooms(hybridCustomRooms);
-      
+
+      // Initialize privacy-focused chat service (no database storage)
+      await privacyChatService.initialize();
+
+      // Load rooms from privacy service
+      const { emotionRooms: privacyEmotionRooms, customRooms: privacyCustomRooms } = await privacyChatService.getRooms();
+      setEmotionRooms(privacyEmotionRooms);
+      setCustomRooms(privacyCustomRooms);
+
       // Load room stats
-      const stats = await hybridChatService.getRoomStats();
+      const stats = await privacyChatService.getRoomStats();
       setRoomStats(stats);
-      
-      console.log('✅ Hybrid chat data loaded successfully');
-      
-      if (dbAvailable) {
-        toast({
-          title: "Database Connected",
-          description: "Real-time chatrooms with database storage active!",
-        });
-      } else {
-        toast({
-          title: "Offline Mode",
-          description: "Using local storage - database unavailable",
-        });
-      }
+
+      console.log('✅ Privacy-focused chat data loaded successfully');
+
+      toast({
+        title: "Privacy Mode Active 🔒",
+        description: "Messages stored in memory only - no database storage for your privacy!",
+      });
     } catch (error) {
       console.error('❌ Failed to load chat data:', error);
-      setDbConnected(false);
       toast({
         title: "Error loading data",
         description: "Please refresh the page",
@@ -140,7 +132,7 @@ const EmotionChat = () => {
 
   const loadRoomMessages = async (roomName: string) => {
     try {
-      const roomMessages = await hybridChatService.getMessages(roomName);
+      const roomMessages = await privacyChatService.getMessages(roomName);
       setMessages(prev => ({
         ...prev,
         [roomName]: roomMessages
@@ -159,42 +151,66 @@ const EmotionChat = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, activeRoom]);
 
-  // Simulate bot messages periodically
+  // Smart bot messages - trigger when room is empty or inactive
   useEffect(() => {
     const interval = setInterval(async () => {
-      if (Math.random() < 0.2 && activeRoom) { // 20% chance every 15 seconds
+      if (!activeRoom) return;
+
+      const roomMessages = messages[activeRoom] || [];
+      const stats = roomStats[activeRoom];
+
+      // Trigger bot message if:
+      // 1. Room has no messages, OR
+      // 2. Room has low user count (≤1) and no recent activity (>2 minutes), OR
+      // 3. Random chance (10%) for active rooms to keep conversation going
+      const noMessages = roomMessages.length === 0;
+      const lowActivity = (stats?.userCount || 0) <= 1;
+      const lastMessage = roomMessages[roomMessages.length - 1];
+      const timeSinceLastMessage = lastMessage ?
+        Date.now() - new Date(lastMessage.at).getTime() :
+        Infinity;
+      const inactiveRoom = timeSinceLastMessage > 2 * 60 * 1000; // 2 minutes
+      const randomTrigger = Math.random() < 0.1; // 10% chance
+
+      const shouldSendBot = noMessages || (lowActivity && inactiveRoom) || randomTrigger;
+
+      if (shouldSendBot) {
         try {
-          const botMessage = await hybridChatService.sendBotMessage(activeRoom);
+          // Use privacyChatService which has intelligent bot integration
+          const botMessage = await privacyChatService.sendBotMessage(activeRoom);
+
           setMessages(prev => ({
             ...prev,
             [activeRoom]: [...(prev[activeRoom] || []), botMessage]
           }));
+
+          console.log(`🤖 Bot message sent to #${activeRoom}:`, botMessage.text);
         } catch (error) {
           console.error('Failed to send bot message:', error);
         }
       }
-    }, 15000);
+    }, 20000); // Check every 20 seconds
 
     return () => clearInterval(interval);
-  }, [activeRoom]);
+  }, [activeRoom, messages, roomStats]);
 
   const join = async (room: string) => {
     try {
       setActiveRoom(room);
-      
-      // Join room via hybrid service
-      await hybridChatService.joinRoom(room);
-      
+
+      // Join room via privacy service
+      await privacyChatService.joinRoom(room);
+
       // Refresh room stats
-      const stats = await hybridChatService.getRoomStats();
+      const stats = await privacyChatService.getRoomStats();
       setRoomStats(stats);
 
       const isEmotionRoom = EMOTIONS.includes(room as Emotion);
       const emoji = isEmotionRoom ? emotionEmojis[room] : '💬';
-      
+
       toast({
         title: `Joined #${room} room`,
-        description: `Welcome to the ${emoji} ${room} chatroom! ${dbConnected ? '(Database)' : '(Local)'}`
+        description: `Welcome to the ${emoji} ${room} chatroom! (Privacy Mode - No Database)`
       });
     } catch (error) {
       console.error('Failed to join room:', error);
@@ -209,11 +225,11 @@ const EmotionChat = () => {
     if (!activeRoom || !message.trim()) return;
 
     setIsAnalyzing(true);
-    
+
     try {
-      // Send message via hybrid service (database or localStorage)
-      const newMessage = await hybridChatService.sendMessage(activeRoom, anonName, message.trim());
-      
+      // Send message via privacy service (memory only)
+      const newMessage = await privacyChatService.sendMessage(activeRoom, anonName, message.trim());
+
       // Update local state
       setMessages(prev => ({
         ...prev,
@@ -221,11 +237,11 @@ const EmotionChat = () => {
       }));
 
       // Refresh room stats
-      const stats = await hybridChatService.getRoomStats();
+      const stats = await privacyChatService.getRoomStats();
       setRoomStats(stats);
 
       setMessage("");
-      
+
       // Show emotion detection result
       if (newMessage.emotion) {
         toast({
@@ -258,8 +274,8 @@ const EmotionChat = () => {
 
     try {
       // Check if room name already exists
-      const roomExists = await hybridChatService.checkRoomExists(newRoomName.trim());
-      
+      const roomExists = await privacyChatService.checkRoomExists(newRoomName.trim());
+
       if (roomExists) {
         toast({
           title: "Room already exists",
@@ -268,8 +284,8 @@ const EmotionChat = () => {
         return;
       }
 
-      // Create room via hybrid service
-      const newRoom = await hybridChatService.createRoom(
+      // Create room via privacy service
+      const newRoom = await privacyChatService.createRoom(
         newRoomName.trim(),
         newRoomDescription.trim(),
         anonName
@@ -277,9 +293,9 @@ const EmotionChat = () => {
 
       // Update local state
       setCustomRooms(prev => [...prev, newRoom]);
-      
+
       // Refresh room stats
-      const stats = await hybridChatService.getRoomStats();
+      const stats = await privacyChatService.getRoomStats();
       setRoomStats(stats);
 
       // Clear form and close modal
@@ -289,7 +305,7 @@ const EmotionChat = () => {
 
       toast({
         title: "Room created!",
-        description: `Successfully created #${newRoom.name} ${dbConnected ? '(Database)' : '(Local)'}`
+        description: `Successfully created #${newRoom.name} (Privacy Mode - Memory Only)`
       });
 
       // Auto-join the new room
@@ -305,12 +321,12 @@ const EmotionChat = () => {
 
   const deleteCustomRoom = async (roomName: string) => {
     try {
-      // Delete room via hybrid service
-      await hybridChatService.deleteRoom(roomName);
-      
+      // Delete room via privacy service
+      await privacyChatService.deleteRoom(roomName);
+
       // Update local state
       setCustomRooms(prev => prev.filter(room => room.name !== roomName));
-      
+
       // Remove messages for this room
       setMessages(prev => {
         const newMessages = { ...prev };
@@ -319,7 +335,7 @@ const EmotionChat = () => {
       });
 
       // Refresh room stats
-      const stats = await hybridChatService.getRoomStats();
+      const stats = await privacyChatService.getRoomStats();
       setRoomStats(stats);
 
       // Leave room if currently active
@@ -329,7 +345,7 @@ const EmotionChat = () => {
 
       toast({
         title: "Room deleted",
-        description: `#${roomName} has been removed ${dbConnected ? '(Database)' : '(Local)'}`
+        description: `#${roomName} has been removed (Privacy Mode)`
       });
     } catch (error) {
       console.error('Failed to delete room:', error);
@@ -342,39 +358,37 @@ const EmotionChat = () => {
 
   return (
     <section id="chat" className="container mx-auto py-16 space-y-6">
+      {/* Profile Management */}
+      <ProfileManager onProfileChange={setCurrentUser} />
+
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h2 className="text-2xl font-semibold flex items-center gap-2">
             Emotion Chatrooms
-            <Badge variant={dbConnected ? "default" : "secondary"} className="text-xs">
-              {dbConnected ? (
-                <>
-                  <Database className="w-3 h-3 mr-1" />
-                  Database Connected
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-3 h-3 mr-1" />
-                  Offline Mode
-                </>
-              )}
+            <Badge variant="secondary" className="text-xs bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
+              🔒 Privacy Mode
             </Badge>
+            {currentUser && (
+              <Badge variant="outline" className="text-xs">
+                <User className="w-3 h-3 mr-1" />
+                {currentUser.displayName}
+              </Badge>
+            )}
           </h2>
           <p className="text-muted-foreground text-sm">
-            {dbConnected 
-              ? 'Real-time chatrooms with database storage. Messages sync across all users!'
-              : 'Local storage mode. Messages saved locally on your device.'
-            }
+            🔒 Privacy-first chatrooms. Messages stored in memory only - no database storage for maximum privacy!
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Input
-            placeholder="Optional nickname"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            className="w-48"
-          />
-          <Button 
+          {!currentUser && (
+            <Input
+              placeholder="Optional nickname"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              className="w-48"
+            />
+          )}
+          <Button
             onClick={() => setShowCreateRoom(true)}
             variant="outline"
             className="flex items-center gap-2"
@@ -404,9 +418,9 @@ const EmotionChat = () => {
                 <Plus className="w-5 h-5" />
                 Create Custom Room
               </div>
-              <Button 
-                variant="ghost" 
-                size="sm" 
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setShowCreateRoom(false)}
               >
                 <X className="w-4 h-4" />
@@ -437,8 +451,8 @@ const EmotionChat = () => {
                 <Hash className="w-4 h-4 mr-2" />
                 Create Room
               </Button>
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 onClick={() => setShowCreateRoom(false)}
               >
                 Cancel
@@ -458,7 +472,7 @@ const EmotionChat = () => {
           {emotionRooms.map((room) => {
             const stats = roomStats[room.name];
             const messageCount = messages[room.name]?.length || 0;
-            
+
             return (
               <Card key={room.id} className={`overflow-hidden hover-scale animate-fade-in transition-all duration-200 ${activeRoom === room.name ? 'ring-2 ring-primary' : ''}`}>
                 <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
@@ -479,8 +493,8 @@ const EmotionChat = () => {
                   <div className="text-xs text-muted-foreground">
                     {stats?.lastActivity ? `Active ${new Date(stats.lastActivity).toLocaleTimeString()}` : 'New room'}
                   </div>
-                  <Button 
-                    variant={activeRoom === room.name ? "default" : "glass"} 
+                  <Button
+                    variant={activeRoom === room.name ? "default" : "glass"}
                     onClick={() => join(room.name)}
                     className="w-full"
                   >
@@ -504,7 +518,7 @@ const EmotionChat = () => {
             {customRooms.map((room) => {
               const stats = roomStats[room.name];
               const messageCount = messages[room.name]?.length || 0;
-              
+
               return (
                 <Card key={room.id} className={`overflow-hidden hover-scale animate-fade-in transition-all duration-200 ${activeRoom === room.name ? 'ring-2 ring-primary' : ''}`}>
                   <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
@@ -539,8 +553,8 @@ const EmotionChat = () => {
                     <div className="text-xs text-muted-foreground italic truncate">
                       {room.description}
                     </div>
-                    <Button 
-                      variant={activeRoom === room.name ? "default" : "glass"} 
+                    <Button
+                      variant={activeRoom === room.name ? "default" : "glass"}
                       onClick={() => join(room.name)}
                       className="w-full"
                     >
@@ -573,9 +587,9 @@ const EmotionChat = () => {
                   </Badge>
                 )}
               </div>
-              <Button 
-                variant="ghost" 
-                size="sm" 
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setActiveRoom(null)}
                 className="text-muted-foreground hover:text-foreground"
               >
@@ -620,7 +634,7 @@ const EmotionChat = () => {
               )}
               <div ref={messagesEndRef} />
             </div>
-            
+
             <div className="flex gap-2">
               <Input
                 placeholder={EMOTIONS.includes(activeRoom as Emotion) ? `Share your ${activeRoom} feelings...` : `Chat in #${activeRoom}...`}
@@ -630,8 +644,36 @@ const EmotionChat = () => {
                 disabled={isAnalyzing}
                 className="flex-1"
               />
-              <Button 
-                onClick={send} 
+              <Button
+                onClick={async () => {
+                  try {
+                    // Use privacyChatService which has intelligent Moonshot AI integration
+                    const botMessage = await privacyChatService.sendBotMessage(activeRoom);
+                    setMessages(prev => ({
+                      ...prev,
+                      [activeRoom]: [...(prev[activeRoom] || []), botMessage]
+                    }));
+                    toast({
+                      title: "MoodBot joined the conversation! 🤖",
+                      description: "Powered by Moonshot AI - Privacy-first, no database storage"
+                    });
+                  } catch (error) {
+                    console.error('Failed to trigger bot:', error);
+                    toast({
+                      title: "Bot unavailable",
+                      description: "Unable to summon MoodBot right now. Check your internet connection."
+                    });
+                  }
+                }}
+                variant="outline"
+                size="sm"
+                className="px-3"
+                title="Summon MoodBot (Powered by Moonshot AI)"
+              >
+                🤖
+              </Button>
+              <Button
+                onClick={send}
                 disabled={!message.trim() || isAnalyzing}
                 className="px-6"
               >
@@ -649,17 +691,47 @@ const EmotionChat = () => {
               </Button>
             </div>
 
-            <div className="rounded-lg border p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-lg border p-4 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-medium flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-purple-500" />
+                      AI Emotion Detection
+                    </div>
+                    <p className="text-sm text-muted-foreground">Messages analyzed with 90.6% accuracy</p>
+                  </div>
+                  <Badge variant="secondary" className="bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
+                    96.2% Accuracy
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="rounded-lg border p-4 bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-950/20 dark:to-cyan-950/20">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-medium flex items-center gap-2">
+                      🤖 Smart MoodBot
+                    </div>
+                    <p className="text-sm text-muted-foreground">AI companion responds when rooms are quiet (Privacy-first)</p>
+                  </div>
+                  <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                    Moonshot AI
+                  </Badge>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border p-4 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-medium flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-purple-500" />
-                    AI Emotion Detection
+                    🔒 Privacy Protection
                   </div>
-                  <p className="text-sm text-muted-foreground">Your messages are analyzed with our 90.6% accurate dataset-trained model</p>
+                  <p className="text-sm text-muted-foreground">Messages stored in memory only. No database storage. Data cleared when you leave.</p>
                 </div>
-                <Badge variant="secondary" className="bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
-                  96.2% Accuracy
+                <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
+                  Ethical AI
                 </Badge>
               </div>
             </div>

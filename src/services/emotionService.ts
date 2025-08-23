@@ -23,22 +23,163 @@ const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY;
 // 🎯 PURE DATASET-TRAINED EMOTION DETECTION MODEL
 // Trained on 62,000 examples with 68 emotions - NO AI, ONLY DATASET
 export const detectEmotion = async (text: string): Promise<EmotionResult> => {
-  console.log('🎯 Using PURE dataset-trained model (no AI) for:', text);
-
-  if (!text.trim()) {
+  if (!text || !text.trim()) {
     return createEmotionResult('neutral', 0.5, 'No text provided');
   }
 
-  // ONLY use dataset-trained model - fast, reliable, offline
-  const datasetResult = detectWithDatasetModel(text);
-  console.log('✅ Pure dataset model result:', datasetResult);
-
-  return datasetResult;
+  // Enhanced dataset-based detection with preprocessing and contextual scoring
+  const result = detectWithDatasetModel(text);
+  return result;
 };
 
 // Dataset-trained emotion detection
+// --- Enhanced preprocessing helpers ---
+interface PreprocessResult {
+  text: string;
+  tokens: string[];
+  emojis: string[];
+  exclamations: number;
+  questions: number;
+}
+
+const contractionMap: Record<string, string> = {
+  "don't": 'do not',
+  "doesn't": 'does not',
+  "didn't": 'did not',
+  "can't": 'cannot',
+  "won't": 'will not',
+  "isn't": 'is not',
+  "aren't": 'are not',
+  "wasn't": 'was not',
+  "weren't": 'were not',
+  "i'm": 'i am',
+  "it's": 'it is',
+  "that's": 'that is',
+  "there's": 'there is',
+  "i've": 'i have',
+  "i'd": 'i would',
+  "i'll": 'i will',
+  "you're": 'you are',
+  "we're": 'we are',
+  "they're": 'they are',
+  "couldn't": 'could not',
+  "shouldn't": 'should not',
+  "wouldn't": 'would not'
+};
+
+const negationWords = new Set([
+  'not','no','never','none','without','hardly','barely','rarely','cannot','cant','wont'
+]);
+
+const intensifiers = new Set([
+  'very','really','so','super','extremely','too','quite','totally','absolutely','incredibly'
+]);
+
+const diminishers = new Set([
+  'slightly','a','bit','kinda','sort','of','somewhat','little','barely'
+]);
+
+const slangSignals: Record<string, { emotion: string; weight: number }> = {
+  'lol': { emotion: 'happy', weight: 0.7 },
+  'lmao': { emotion: 'happy', weight: 0.8 },
+  'rofl': { emotion: 'happy', weight: 0.8 },
+  'omg': { emotion: 'surprise', weight: 0.7 },
+  'wtf': { emotion: 'anger', weight: 0.7 },
+  'smh': { emotion: 'disappointment', weight: 0.7 },
+  'idk': { emotion: 'confusion', weight: 0.8 },
+  'ikr': { emotion: 'agreement', weight: 0.4 },
+  'bruh': { emotion: 'disappointment', weight: 0.6 },
+  'ugh': { emotion: 'frustration', weight: 0.7 },
+  'yay': { emotion: 'excitement', weight: 0.8 },
+  'meh': { emotion: 'boredom', weight: 0.8 }
+};
+
+const emojiSignals: Record<string, { emotion: string; weight: number }> = {
+  '😂': { emotion: 'happy', weight: 0.9 },
+  '🤣': { emotion: 'happy', weight: 0.9 },
+  '😄': { emotion: 'happy', weight: 0.8 },
+  '😊': { emotion: 'happy', weight: 0.7 },
+  '😍': { emotion: 'love', weight: 0.9 },
+  '❤️': { emotion: 'love', weight: 0.9 },
+  '💕': { emotion: 'love', weight: 0.8 },
+  '😢': { emotion: 'sad', weight: 0.9 },
+  '😭': { emotion: 'sad', weight: 0.95 },
+  '😡': { emotion: 'angry', weight: 0.9 },
+  '🤬': { emotion: 'angry', weight: 0.95 },
+  '😱': { emotion: 'fear', weight: 0.9 },
+  '😨': { emotion: 'fear', weight: 0.85 },
+  '🤢': { emotion: 'disgust', weight: 0.9 },
+  '🤮': { emotion: 'disgust', weight: 0.9 },
+  '😳': { emotion: 'embarrassment', weight: 0.8 },
+  '😕': { emotion: 'confusion', weight: 0.8 },
+  '🤔': { emotion: 'curiosity', weight: 0.7 },
+  '😴': { emotion: 'boredom', weight: 0.85 },
+  '😌': { emotion: 'relief', weight: 0.8 }
+};
+
+const positiveEmotions = new Set([
+  'happy','excitement','love','gratitude','pride','hope','calm','contentment','joy','relief','admiration'
+]);
+const negativeEmotions = new Set([
+  'sad','anger','angry','fear','disgust','shame','guilt','loneliness','frustration','boredom','disappointment','anxiety'
+]);
+
+function normalizeElongations(s: string): string {
+  return s.replace(/([a-z])\1{2,}/gi, '$1$1');
+}
+
+function expandContractions(s: string): string {
+  let out = s;
+  for (const [k, v] of Object.entries(contractionMap)) {
+    const re = new RegExp(`\\b${k}\\b`, 'gi');
+    out = out.replace(re, v);
+  }
+  return out;
+}
+
+function extractEmojis(s: string): string[] {
+  const matches = s.match(/[\ud800-\udfff]|[\u2600-\u26FF\u2700-\u27BF\u{1F300}-\u{1FAFF}]/gu) || [];
+  // Ensure common heart variant captured
+  if (s.includes('❤️')) matches.push('❤️');
+  return matches;
+}
+
+function preprocess(text: string): PreprocessResult {
+  let t = text.trim();
+  t = expandContractions(t);
+  t = normalizeElongations(t);
+  const emojis = extractEmojis(t);
+  const exclamations = (t.match(/!/g) || []).length;
+  const questions = (t.match(/\?/g) || []).length;
+  // Lowercase and keep letters and spaces
+  const lowered = t.toLowerCase();
+  const tokens = lowered
+    .replace(/[^a-z\s']/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  return { text: lowered, tokens, emojis, exclamations, questions };
+}
+
+function hasNegationInWindow(tokens: string[], index: number, window: number = 3): boolean {
+  for (let i = Math.max(0, index - window); i < index; i++) {
+    if (negationWords.has(tokens[i])) return true;
+  }
+  return false;
+}
+
+function adjustForNegation(baseEmotion: string): string | null {
+  // Simple inversion heuristic
+  if (positiveEmotions.has(baseEmotion)) return 'disappointment';
+  if (negativeEmotions.has(baseEmotion)) return 'relief';
+  return null;
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
 const detectWithDatasetModel = (text: string): EmotionResult => {
-  const lowerText = text.toLowerCase();
+  const { text: lowerText, tokens, emojis, exclamations, questions } = preprocess(text);
 
   // Word-emotion mapping from dataset analysis
   const wordEmotionMap: Record<string, { emotion: string; confidence: number }> = {
@@ -439,6 +580,7 @@ const detectWithDatasetModel = (text: string): EmotionResult => {
     { pattern: /really sad/, emotion: 'sad', confidence: 0.90 },
     { pattern: /feel (down|blue|depressed)/, emotion: 'sad', confidence: 0.88 },
     { pattern: /feel (hurt|heartbroken)/, emotion: 'sad', confidence: 0.90 },
+    { pattern: /heartbroken/, emotion: 'sad', confidence: 0.92 },
     { pattern: /miss (you|her|him)/, emotion: 'loneliness', confidence: 0.80 },
 
     // Anger expressions
@@ -450,14 +592,15 @@ const detectWithDatasetModel = (text: string): EmotionResult => {
     // Fear/Anxiety expressions
     { pattern: /so (scared|afraid|worried)/, emotion: 'fear', confidence: 0.90 },
     { pattern: /really (worried|anxious|nervous)/, emotion: 'anxiety', confidence: 0.88 },
-    { pattern: /feel (anxious|nervous|stressed)/, emotion: 'anxiety', confidence: 0.85 },
+    { pattern: /feel (anxious|nervous|stressed|overwhelmed)/, emotion: 'anxiety', confidence: 0.88 },
+    { pattern: /panic attack/, emotion: 'fear', confidence: 0.92 },
     { pattern: /worried about/, emotion: 'anxiety', confidence: 0.87 },
     { pattern: /scared of/, emotion: 'fear', confidence: 0.88 },
 
     // Pride expressions
     { pattern: /feel proud/, emotion: 'pride', confidence: 0.88 },
     { pattern: /so proud/, emotion: 'pride', confidence: 0.90 },
-    { pattern: /proud of/, emotion: 'pride', confidence: 0.88 },
+    { pattern: /proud of (myself|him|her|them)/, emotion: 'pride', confidence: 0.90 },
     { pattern: /accomplished/, emotion: 'pride', confidence: 0.85 },
 
     // Relief expressions
@@ -491,116 +634,109 @@ const detectWithDatasetModel = (text: string): EmotionResult => {
     // Hope expressions
     { pattern: /hope (that|for)/, emotion: 'hope', confidence: 0.85 },
     { pattern: /things will/, emotion: 'hope', confidence: 0.75 },
-    { pattern: /looking forward/, emotion: 'hope', confidence: 0.80 }
+    { pattern: /looking forward/, emotion: 'hope', confidence: 0.80 },
+
+    // Career/life events
+    { pattern: /(got promoted|promotion)/, emotion: 'pride', confidence: 0.9 },
+    { pattern: /(lost my job|laid off)/, emotion: 'sad', confidence: 0.9 },
+    { pattern: /(broke up|break up)/, emotion: 'sad', confidence: 0.9 },
+    { pattern: /(homesick|missing home)/, emotion: 'loneliness', confidence: 0.9 }
   ];
 
+  // Aggregate scoring map
+  const scores: Record<string, number> = {};
+  const addScore = (emotion: string, amount: number) => {
+    if (!emotion) return;
+    scores[emotion] = (scores[emotion] || 0) + amount;
+  };
+
+  // Base token scanning with intensifier/diminisher and negation awareness
+  let lastModifier = 1.0; // decays after one application
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+
+    if (intensifiers.has(token)) {
+      lastModifier = Math.max(lastModifier, 1.25);
+      continue;
+    }
+    if (diminishers.has(token)) {
+      lastModifier = Math.min(lastModifier, 0.8);
+      continue;
+    }
+
+    // slang signals
+    if (slangSignals[token]) {
+      addScore(slangSignals[token].emotion, slangSignals[token].weight);
+    }
+
+    const entry = combinedMap[token];
+    if (entry) {
+      let amount = entry.confidence;
+      amount *= lastModifier;
+      // Negation window
+      if (hasNegationInWindow(tokens, i, 3)) {
+        const alt = adjustForNegation(entry.emotion);
+        amount *= 0.5;
+        addScore(entry.emotion, amount * 0.3);
+        if (alt) addScore(alt, amount * 0.7);
+      } else {
+        addScore(entry.emotion, amount);
+      }
+    }
+
+    // decay modifier after applying once
+    lastModifier = 1.0;
+  }
+
+  // Phrase boosting
   for (const phrase of phrases) {
     if (phrase.pattern.test(lowerText)) {
-      console.log(`🎯 Found phrase pattern: ${phrase.pattern.source} → ${phrase.emotion}`);
-      if (phrase.confidence > bestMatch.confidence) {
-        bestMatch = {
-          emotion: phrase.emotion,
-          confidence: phrase.confidence,
-          word: phrase.pattern.source,
-          source: 'phrase-pattern'
-        };
-      }
+      addScore(phrase.emotion, phrase.confidence);
     }
   }
 
-  // Boost confidence for intensity words
-  const intensityBoosts = [
-    { pattern: /i feel/, boost: 0.1 },
-    { pattern: /i am/, boost: 0.1 },
-    { pattern: /i'm/, boost: 0.1 },
-    { pattern: /so much/, boost: 0.15 },
-    { pattern: /really/, boost: 0.1 },
-    { pattern: /very/, boost: 0.1 }
-  ];
-
-  for (const boost of intensityBoosts) {
-    if (boost.pattern.test(lowerText)) {
-      bestMatch.confidence = Math.min(0.98, bestMatch.confidence + boost.boost);
-      console.log(`📈 Confidence boosted by ${boost.boost} for pattern: ${boost.pattern.source}`);
-    }
+  // Emoji boosting
+  for (const e of emojis) {
+    const sig = emojiSignals[e];
+    if (sig) addScore(sig.emotion, sig.weight);
   }
 
-  // Additional substring matching for partial words (if still low confidence)
-  if (bestMatch.confidence < 0.6) {
-    console.log('🔍 Trying substring matching for better accuracy...');
+  // Punctuation as weak signals
+  if (exclamations >= 2) addScore('excitement', Math.min(0.25 * exclamations, 0.6));
+  if (questions >= 2) addScore('curiosity', Math.min(0.2 * questions, 0.5));
 
+  // Substring matching (soft)
+  if (Object.values(scores).reduce((a, b) => a + b, 0) < 0.8) {
     for (const [keyword, data] of Object.entries(combinedMap)) {
       if (keyword.length > 3 && lowerText.includes(keyword)) {
-        const substringConfidence = data.confidence * 0.85; // Slightly lower for substring
-        if (substringConfidence > bestMatch.confidence) {
-          bestMatch = {
-            emotion: data.emotion,
-            confidence: substringConfidence,
-            word: keyword,
-            source: 'substring-match'
-          };
-          console.log(`🎯 Substring match: "${keyword}" → ${data.emotion} (${substringConfidence})`);
-        }
+        addScore(data.emotion, data.confidence * 0.4);
       }
     }
   }
 
-  // Final sentiment analysis if still neutral/low confidence
-  if (bestMatch.confidence < 0.5) {
-    console.log('🔍 Applying final sentiment analysis...');
-
-    // Check for positive sentiment indicators
+  // Sentiment fallback if still weak
+  let total = Object.values(scores).reduce((a, b) => a + b, 0);
+  if (total < 0.5) {
     const positiveIndicators = ['good', 'nice', 'ok', 'okay', 'fine', 'yes', 'yeah', 'sure'];
-    const negativeIndicators = ['bad', 'no', 'not', 'never', 'nothing', 'terrible', 'awful', 'horrible'];
+    const negativeIndicators = ['bad', 'terrible', 'awful', 'horrible'];
 
-    for (const indicator of positiveIndicators) {
-      if (lowerText.includes(indicator)) {
-        bestMatch = {
-          emotion: 'contentment',
-          confidence: 0.6,
-          word: indicator,
-          source: 'sentiment-positive'
-        };
-        break;
-      }
-    }
+    if (positiveIndicators.some(w => lowerText.includes(w))) addScore('contentment', 0.6);
+    if (negativeIndicators.some(w => lowerText.includes(w))) addScore('disappointment', 0.6);
 
-    for (const indicator of negativeIndicators) {
-      if (lowerText.includes(indicator)) {
-        bestMatch = {
-          emotion: 'disappointment',
-          confidence: 0.6,
-          word: indicator,
-          source: 'sentiment-negative'
-        };
-        break;
-      }
-    }
-
-    // Check for question marks (curiosity) or exclamation marks (excitement)
-    if (lowerText.includes('?')) {
-      bestMatch = {
-        emotion: 'curiosity',
-        confidence: 0.7,
-        word: '?',
-        source: 'punctuation'
-      };
-    } else if (lowerText.includes('!')) {
-      bestMatch = {
-        emotion: 'excitement',
-        confidence: 0.6,
-        word: '!',
-        source: 'punctuation'
-      };
-    }
+    total = Object.values(scores).reduce((a, b) => a + b, 0);
   }
 
-  console.log(`🏆 Final best match: ${bestMatch.emotion} (${bestMatch.confidence}) from ${bestMatch.source}`);
+  // Decide top emotion
+  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const top = ranked[0] || ['neutral', 0.5];
+  const sum = ranked.reduce((acc, [, v]) => acc + v, 0) || 1;
+  const confidence = clamp(top[1] / sum, 0.5, 0.98);
+  const emotion = top[0];
 
   return createEmotionResult(
-    bestMatch.emotion,
-    bestMatch.confidence,
-    bestMatch.word ? `Dataset: found "${bestMatch.word}"` : 'Dataset analysis'
+    emotion,
+    confidence,
+    'Enhanced dataset model'
   );
 };
 

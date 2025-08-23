@@ -1,73 +1,46 @@
-import { useState } from "react";
-import { SignedIn, SignedOut, UserButton } from '@clerk/clerk-react';
+import { SignedIn, SignedOut } from '@clerk/clerk-react';
 import { Button } from "@/components/ui/button";
-import { MovingEmojis } from "@/components/MovingEmojis";
+import Layout from "@/components/Layout";
 import EmotionDetector from "@/components/EmotionDetector";
 import EmotionChat from "@/components/EmotionChat";
 import EmotionJournal from "@/components/EmotionJournal";
 
 const Index = () => {
-  const [showFeatures, setShowFeatures] = useState(false);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 relative">
-      <MovingEmojis />
-      
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-sm border-b sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-purple-600">MoodWeave</h1>
-          <nav className="hidden md:flex gap-6">
-            <a href="/detect" className="text-gray-600 hover:text-purple-600 transition-colors">Detect</a>
-            <a href="/chat" className="text-gray-600 hover:text-purple-600 transition-colors">Chat</a>
-            <a href="/journal" className="text-gray-600 hover:text-purple-600 transition-colors">Journal</a>
-            <a href="/stories" className="text-gray-600 hover:text-purple-600 transition-colors">Stories</a>
-          </nav>
-          <div className="flex items-center gap-4">
-            <SignedIn>
-              <UserButton afterSignOutUrl="/" />
-            </SignedIn>
-            <SignedOut>
-              <div className="text-sm text-gray-600">Welcome, Guest</div>
-            </SignedOut>
-          </div>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <main className="container mx-auto px-4 py-16 relative z-10">
+    <Layout showMovingEmojis={true}>
+      <div className="container mx-auto px-4 py-8 sm:py-12 lg:py-16">
         <div className="text-center max-w-4xl mx-auto">
-          <h1 className="text-5xl md:text-6xl font-bold text-gray-800 mb-6">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-gray-800 mb-4 sm:mb-6 leading-tight">
             Understand Your Emotions, Connect with Others
           </h1>
-          <p className="text-xl text-gray-600 mb-8 max-w-2xl mx-auto">
+          <p className="text-lg sm:text-xl text-gray-600 mb-6 sm:mb-8 max-w-2xl mx-auto px-4">
             MoodWeave helps you recognize and process your emotions through AI-powered detection, 
             private journaling, and supportive community spaces.
           </p>
           
-          <div className="flex flex-wrap gap-4 justify-center mb-12">
-            <a href="/detect">
-              <Button size="lg" className="bg-purple-600 hover:bg-purple-700">
-                Check Your Mood
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 justify-center mb-8 sm:mb-12 px-4">
+            <a href="/ai-voice" className="w-full sm:w-auto">
+              <Button size="lg" className="bg-purple-600 hover:bg-purple-700 w-full sm:w-auto">
+                🤖 Talk to AI Companion
               </Button>
             </a>
-            <a href="/chat">
-              <Button variant="outline" size="lg">
-                Find Community
+            <a href="/detect" className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                🧠 Check Your Mood
               </Button>
             </a>
-            <a href="/journal">
-              <Button variant="outline" size="lg">
-                Start Journaling
+            <a href="/chat" className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                💬 Find Community
               </Button>
             </a>
-            <Button 
-              variant="outline" 
-              size="lg"
-              onClick={() => setShowFeatures(!showFeatures)}
-            >
-              {showFeatures ? 'Hide' : 'Show'} Features
-            </Button>
+            <a href="/journal" className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                📝 Start Journaling
+              </Button>
+            </a>
+
           </div>
 
           {/* Authentication Status */}
@@ -84,30 +57,28 @@ const Index = () => {
           </SignedOut>
 
           {/* Feature Cards */}
-          {showFeatures && (
-            <div className="grid md:grid-cols-4 gap-6 mt-16 animate-in fade-in duration-500">
-              <a href="/detect" className="bg-white/60 backdrop-blur-sm rounded-lg p-6 border hover:shadow-lg transition-shadow cursor-pointer">
-                <div className="text-4xl mb-4">🧠</div>
-                <h3 className="text-lg font-semibold mb-2 text-purple-600">Emotion Detection</h3>
-                <p className="text-gray-600 text-sm">AI-powered analysis of your emotions from text and voice.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mt-12 sm:mt-16 px-4">
+              <a href="/ai-voice" className="bg-white/60 backdrop-blur-sm rounded-lg p-4 sm:p-6 border hover:shadow-lg transition-all duration-200 cursor-pointer hover:scale-105">
+                <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">🤖</div>
+                <h3 className="text-base sm:text-lg font-semibold mb-2 text-purple-600">AI Voice Companion</h3>
+                <p className="text-gray-600 text-xs sm:text-sm">Talk to your empathetic AI with lip-synced video responses.</p>
               </a>
-              <a href="/chat" className="bg-white/60 backdrop-blur-sm rounded-lg p-6 border hover:shadow-lg transition-shadow cursor-pointer">
-                <div className="text-4xl mb-4">💬</div>
-                <h3 className="text-lg font-semibold mb-2 text-green-600">Community Chat</h3>
-                <p className="text-gray-600 text-sm">Connect with others in emotion-based supportive chat rooms.</p>
+              <a href="/detect" className="bg-white/60 backdrop-blur-sm rounded-lg p-4 sm:p-6 border hover:shadow-lg transition-all duration-200 cursor-pointer hover:scale-105">
+                <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">🧠</div>
+                <h3 className="text-base sm:text-lg font-semibold mb-2 text-blue-600">Emotion Detection</h3>
+                <p className="text-gray-600 text-xs sm:text-sm">AI-powered analysis of your emotions from text and voice.</p>
               </a>
-              <a href="/journal" className="bg-white/60 backdrop-blur-sm rounded-lg p-6 border hover:shadow-lg transition-shadow cursor-pointer">
-                <div className="text-4xl mb-4">📝</div>
-                <h3 className="text-lg font-semibold mb-2 text-orange-600">Personal Journal</h3>
-                <p className="text-gray-600 text-sm">Track your emotional journey with private journaling tools.</p>
+              <a href="/chat" className="bg-white/60 backdrop-blur-sm rounded-lg p-4 sm:p-6 border hover:shadow-lg transition-all duration-200 cursor-pointer hover:scale-105">
+                <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">💬</div>
+                <h3 className="text-base sm:text-lg font-semibold mb-2 text-green-600">Community Chat</h3>
+                <p className="text-gray-600 text-xs sm:text-sm">Connect with others in emotion-based supportive chat rooms.</p>
               </a>
-              <a href="/stories" className="bg-white/60 backdrop-blur-sm rounded-lg p-6 border hover:shadow-lg transition-shadow cursor-pointer">
-                <div className="text-4xl mb-4">📖</div>
-                <h3 className="text-lg font-semibold mb-2 text-blue-600">Social Stories</h3>
-                <p className="text-gray-600 text-sm">Share and discover inspiring emotional wellness stories.</p>
+              <a href="/journal" className="bg-white/60 backdrop-blur-sm rounded-lg p-4 sm:p-6 border hover:shadow-lg transition-all duration-200 cursor-pointer hover:scale-105">
+                <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">📝</div>
+                <h3 className="text-base sm:text-lg font-semibold mb-2 text-orange-600">Personal Journal</h3>
+                <p className="text-gray-600 text-xs sm:text-sm">Track your emotional journey with private journaling tools.</p>
               </a>
             </div>
-          )}
 
           {/* Quick Preview Sections */}
           <SignedIn>
@@ -138,18 +109,18 @@ const Index = () => {
             </div>
           </SignedIn>
         </div>
-      </main>
 
-      {/* Footer */}
-      <footer className="bg-white/80 backdrop-blur-sm border-t mt-16 relative z-10">
-        <div className="container mx-auto px-4 py-8 text-center text-gray-600">
-          <p>© {new Date().getFullYear()} MoodWeave - Your Emotional Wellness Companion</p>
-          <div className="mt-4 text-sm text-green-600">
-            ✅ TrueEmotion App with Clerk Authentication is loading successfully!
+        {/* Footer */}
+        <footer className="bg-white/80 backdrop-blur-sm border-t mt-16">
+          <div className="container mx-auto px-4 py-8 text-center text-gray-600">
+            <p>© {new Date().getFullYear()} MoodWeave - Your Emotional Wellness Companion</p>
+            <div className="mt-4 text-sm text-green-600">
+              ✅ TrueEmotion App with Profile System is loading successfully!
+            </div>
           </div>
-        </div>
-      </footer>
-    </div>
+        </footer>
+      </div>
+    </Layout>
   );
 };
 

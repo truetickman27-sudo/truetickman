@@ -130,30 +130,60 @@ class ChatService {
   }
 
   async sendBotMessage(roomName: string): Promise<ChatMessage> {
-    const botMessages = [
-      "Hope everyone is doing well today! 💙",
-      "Remember, it's okay to feel what you're feeling",
-      "This too shall pass ✨",
-      "Sending positive vibes to everyone here",
-      "You're not alone in this journey",
-      "Take a deep breath, you've got this",
-      "Every emotion is valid and important",
-      "Thanks for sharing and being vulnerable",
-      "This community is here for you 🤗",
-      "One step at a time, one day at a time"
-    ];
+    try {
+      // Get recent messages for context
+      const recentMessages = await this.getMessages(roomName, 5);
+      const recentTexts = recentMessages
+        .filter(msg => !msg.isBot) // Exclude other bot messages
+        .slice(-3) // Last 3 human messages
+        .map(msg => `${msg.user}: ${msg.text}`);
 
-    const messageData = {
-      id: Math.random().toString(36).slice(2),
-      room_name: roomName,
-      user_name: "MoodBot",
-      message_text: botMessages[Math.floor(Math.random() * botMessages.length)],
-      emotion: "supportive",
-      is_bot: true
-    };
+      // Import bot service dynamically to avoid circular dependencies
+      const { botService } = await import('./botService');
+      
+      // Generate intelligent response
+      const botResponse = await botService.generateBotResponse(roomName, recentTexts);
 
-    const dbMessage = await databaseService.createMessage(messageData);
-    return this.dbMessageToMessage(dbMessage);
+      const messageData = {
+        id: Math.random().toString(36).slice(2),
+        room_name: roomName,
+        user_name: "MoodBot 🤖",
+        message_text: botResponse.message,
+        emotion: botResponse.emotion || roomName,
+        is_bot: true
+      };
+
+      const dbMessage = await databaseService.createMessage(messageData);
+      return this.dbMessageToMessage(dbMessage);
+    } catch (error) {
+      console.error('Error generating bot message:', error);
+      
+      // Fallback to simple bot messages if AI service fails
+      const fallbackMessages = [
+        "Hope everyone is doing well today! 💙",
+        "Remember, it's okay to feel what you're feeling",
+        "This too shall pass ✨",
+        "Sending positive vibes to everyone here",
+        "You're not alone in this journey",
+        "Take a deep breath, you've got this",
+        "Every emotion is valid and important",
+        "Thanks for sharing and being vulnerable",
+        "This community is here for you 🤗",
+        "One step at a time, one day at a time"
+      ];
+
+      const messageData = {
+        id: Math.random().toString(36).slice(2),
+        room_name: roomName,
+        user_name: "MoodBot 🤖",
+        message_text: fallbackMessages[Math.floor(Math.random() * fallbackMessages.length)],
+        emotion: "supportive",
+        is_bot: true
+      };
+
+      const dbMessage = await databaseService.createMessage(messageData);
+      return this.dbMessageToMessage(dbMessage);
+    }
   }
 
   async getMessages(roomName: string, limit: number = 50): Promise<ChatMessage[]> {

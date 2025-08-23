@@ -1,170 +1,40 @@
-# TrueEmotion - MoodWeave Platform
+TrueEmotion – Tech Stack (AI, APIs, Data)
 
-A comprehensive emotional wellness platform that helps users understand, track, and connect through their emotions.
+AI models and NLP
+- Emotion detection: Local dataset-trained rule-based model (no external AI calls). Source: src/services/emotionService.ts
+- Chat generation (MoodBot): Groq OpenAI-compatible API
+  - Primary model: moonshotai/kimi-k2-instruct (via https://api.groq.com/openai/v1/chat/completions)
+  - Voice assistant chat: Groq-hosted Llama 3 70B (configurable; docs also mention Qwen 2.5 72B)
+- Speech-to-Text (STT): Whisper large v3 via Groq (https://api.groq.com/openai/v1/audio/transcriptions)
+- Text-to-Speech (TTS): ElevenLabs API, with fallbacks to Puter.js TTS and browser speechSynthesis
 
-## 🌟 Features
+Media/Content APIs
+- YouTube Data API v3: Mood-based video recommendations. Source: src/services/youtubeService.ts
+- Giphy API: Emotion-matched GIFs. Source: src/services/emotionService.ts
 
-### Core Functionality
-- **Emotion Detection**: AI-powered emotion recognition from text and voice
-- **Emotion Chat Rooms**: Connect with others experiencing similar emotions
-- **Personal Journal**: Private journaling with emotion tracking and analytics
-- **Community Stories**: Share and discover emotional experiences
-- **Mood Analytics**: Track emotional patterns and insights over time
+Data layers and storage
+- Firebase Realtime Database (primary real-time chat)
+  - Features: rooms, messages, heartbeats/active users, room stats
+  - Optional cleanup: Firebase Cloud Functions v2 scheduler (functions/src/messageCleanup.ts)
+  - Client config: src/config/firebase.ts; client service: src/services/realTimeChatService.ts
+- Appwrite Database (journals and stories)
+  - Collections: journals, stories, users
+  - Client config: src/config/appwrite.ts; services: src/services/appwriteJournalService.ts, src/services/appwriteStoriesService.ts
+- Local persistence modes
+  - GlobalChat (world chat): localStorage-backed realtime simulation. Source: src/services/globalChatService.ts
+  - Simulated database (offline/demo): localStorage tables. Source: src/services/simulatedDatabaseService.ts
+  - Privacy chat mode: in-memory only, no storage. Source: src/services/privacyChatService.ts
 
-### Technical Features
-- **Hybrid Storage**: Database-first with localStorage fallback
-- **Real-time Updates**: Live chat and instant notifications
-- **Offline Support**: Works without internet connection
-- **Privacy-First**: Complete data control and privacy options
-- **Responsive Design**: Works on all devices
+Serverless/Backend
+- Firebase Cloud Functions v2 (Node/TS) for scheduled/HTTP cleanup of old messages. Source: functions/src/messageCleanup.ts
+- Experimental sample present for Genkit + Vertex AI (Gemini 2.0 Flash) in functions/lib (not required by app)
 
-## 🚀 Getting Started
+Environment variables (representative)
+- AI/Media: VITE_GROQ_API_KEY, VITE_MOONSHOT_API_KEY, VITE_GIPHY_API_KEY, VITE_YOUTUBE_API_KEY
+- Firebase: VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_DATABASE_URL, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID
+- Appwrite: VITE_APPWRITE_ENDPOINT, VITE_APPWRITE_PROJECT_ID
 
-### Prerequisites
-- Node.js (v16 or higher)
-- PostgreSQL database (or use localStorage fallback)
-
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/truetickman27-sudo/trueemotion.git
-   cd trueemotion
-   ```
-
-2. **Install dependencies**
-   ```bash
-   # Frontend
-   npm install
-   
-   # Backend
-   cd server
-   npm install
-   ```
-
-3. **Environment Setup**
-   ```bash
-   # Copy environment template
-   cp server/.env.example server/.env
-   
-   # Add your database URL to server/.env
-   DATABASE_URL=your_postgresql_connection_string
-   ```
-
-4. **Start the application**
-   ```bash
-   # Start backend server (Terminal 1)
-   cd server
-   npm start
-   
-   # Start frontend (Terminal 2)
-   npm run dev
-   ```
-
-5. **Open your browser**
-   - Frontend: http://localhost:5173
-   - Backend API: http://localhost:3001
-
-## 🏗️ Architecture
-
-### Frontend (React + TypeScript)
-- **Framework**: React 18 with TypeScript
-- **Styling**: Tailwind CSS with custom components
-- **State Management**: React hooks and context
-- **Routing**: React Router
-- **UI Components**: Custom component library
-
-### Backend (Node.js + Express)
-- **Runtime**: Node.js with Express
-- **Database**: PostgreSQL with connection pooling
-- **API**: RESTful endpoints with proper error handling
-- **Real-time**: WebSocket support for live features
-
-### Key Services
-- **Emotion Service**: AI-powered emotion detection
-- **Hybrid Services**: Database-first with localStorage fallback
-- **API Service**: Centralized API communication
-- **Chat Service**: Real-time messaging system
-
-## 📊 Database Schema
-
-### Core Tables
-- `users` - User profiles and authentication
-- `stories` - Community story posts
-- `story_comments` - Comments on stories
-- `story_likes` - Story like tracking
-- `journal_entries` - Personal journal entries
-- `rooms` - Chat room definitions
-- `messages` - Chat messages
-- `room_stats` - Room activity statistics
-
-## 🎯 Emotion Detection
-
-MoodWeave uses a custom-trained emotion detection model:
-- **Training Data**: 62,000+ emotion-labeled examples
-- **Supported Emotions**: Happy, Sad, Angry, Fear, Surprise, Love, Calm, Excited, Grateful, Confused
-- **Accuracy**: High-precision emotion classification
-- **Privacy**: 100% offline processing, no external APIs
-
-## 🔒 Privacy & Security
-
-- **Data Ownership**: Users own their data completely
-- **Offline-First**: Core features work without internet
-- **No Tracking**: No analytics or user tracking
-- **Secure Storage**: Encrypted data transmission
-- **Privacy Controls**: Granular privacy settings
-
-## 🛠️ Development
-
-### Project Structure
-```
-trueemotion/
-├── src/                    # Frontend source
-│   ├── components/         # React components
-│   ├── services/          # API and business logic
-│   ├── pages/             # Route components
-│   └── utils/             # Utility functions
-├── server/                # Backend source
-│   ├── server.js          # Main server file
-│   └── .env               # Environment variables
-├── public/                # Static assets
-└── docs/                  # Documentation
-```
-
-### Available Scripts
-```bash
-# Frontend
-npm run dev          # Start development server
-npm run build        # Build for production
-npm run preview      # Preview production build
-
-# Backend
-npm start            # Start server
-npm run dev          # Start with nodemon
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- Emotion detection model trained on curated emotional text datasets
-- UI components inspired by modern design systems
-- Community-driven feature development
-
-## 📞 Support
-
-For support, email support@trueemotion.com or join our community discussions.
-
----
-
-**Built with ❤️ for emotional wellness and human connection**
+Notes
+- Emotion detection runs fully local for speed and privacy; AI calls are used for conversational responses and voice assistant.
+- Real-time chat can operate in three modes: Firebase-backed, global/localStorage, and privacy in-memory.
+- TTS falls back gracefully: ElevenLabs → Puter.js → browser speech synthesis.

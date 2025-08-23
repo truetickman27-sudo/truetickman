@@ -1,4 +1,10 @@
 import { detectEmotion, type EmotionResult } from './emotionService';
+import { 
+  analyzeVoiceWithGroq, 
+  transcribeWithGroq, 
+  GroqAudioRecorder,
+  type GroqVoiceAnalysisResult 
+} from './groqVoiceService';
 
 // Advanced Speech-to-Text and Voice Emotion Analysis Service
 export interface VoiceAnalysisResult extends EmotionResult {
@@ -276,24 +282,33 @@ export class AdvancedSpeechRecognition {
   }
 }
 
-// Advanced Voice Emotion Analysis with Whisper NIM
+// Advanced Voice Emotion Analysis with Groq (Primary) and Whisper NIM (Fallback)
 export const analyzeVoiceEmotionWithNIM = async (audioBlob: Blob): Promise<VoiceAnalysisResult> => {
-  console.log('Starting advanced voice emotion analysis with Whisper NIM');
+  console.log('Starting advanced voice emotion analysis with Groq/Whisper');
 
   try {
-    // Step 1: Transcribe with Whisper Large v3 NIM
+    // Step 1: Try Groq Whisper Large v3 first (faster and more reliable)
     let transcriptionResult;
     try {
-      transcriptionResult = await transcribeWithWhisperNIM(audioBlob);
-      console.log('Whisper NIM transcription successful:', transcriptionResult);
-    } catch (nimError) {
-      console.log('Whisper NIM failed, trying NVIDIA Cloud API');
-      const cloudTranscript = await transcribeWithNVIDIACloud(audioBlob);
-      transcriptionResult = {
-        transcript: cloudTranscript,
-        confidence: 0.8,
-        language: 'en'
-      };
+      const groqResult = await analyzeVoiceWithGroq(audioBlob);
+      console.log('Groq voice analysis successful:', groqResult);
+      return groqResult as VoiceAnalysisResult;
+    } catch (groqError) {
+      console.log('Groq failed, trying Whisper NIM:', groqError);
+      
+      // Fallback to original NIM approach
+      try {
+        transcriptionResult = await transcribeWithWhisperNIM(audioBlob);
+        console.log('Whisper NIM transcription successful:', transcriptionResult);
+      } catch (nimError) {
+        console.log('Whisper NIM failed, trying NVIDIA Cloud API');
+        const cloudTranscript = await transcribeWithNVIDIACloud(audioBlob);
+        transcriptionResult = {
+          transcript: cloudTranscript,
+          confidence: 0.8,
+          language: 'en'
+        };
+      }
     }
 
     if (!transcriptionResult.transcript || transcriptionResult.transcript.trim().length === 0) {
